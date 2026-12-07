@@ -1,0 +1,17 @@
+{
+  "root": "/home/dev/feedback/uid72156",
+  "B": "/home/dev/feedback/uid72156",
+  "sha": "c707442173ec6331f77af14ecfd0820f345bc814",
+  "wslDistro": "Ubuntu-26.04",
+  "source": {
+    "owner": "pythonarcade",
+    "repo": "arcade",
+    "sha": "c707442173ec6331f77af14ecfd0820f345bc814"
+  },
+  "fork": {
+    "owner": "RobertaWilde",
+    "repo": "arcade",
+    "cloneUrl": "https://github.com/RobertaWilde/arcade.git"
+  },
+  "at": "2026-12-07T18:28:09.596Z"
+}

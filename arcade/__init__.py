@@ -427,9 +427,54 @@ __all__ = [
     "math",
     "shape_list",
     "Camera2D",
+    "SessionSnapshotManager",
+    "SnapshotManager",
+    "SnapshotRecord",
+    "SnapshotTable",
+    "ConsistencyMarker",
+    "CaptureResult",
+    "CaptureStatus",
+    "RecoveryResult",
+    "RecoveryStatus",
+    "ArcadeSnapshotHook",
+    "attach_arcade_window",
+    "create_snapshot_manager",
+    "capture_snapshot",
+    "recover_session",
+    "SnapshotError",
+    "SnapshotCaptureError",
+    "SnapshotConsistencyError",
+    "SnapshotCorruptError",
+    "SnapshotFormatError",
+    "SnapshotRecoveryError",
 ]
 
 __version__ = VERSION
+
+# Session snapshots, event-triggered capture and validated recovery.
+# This module is stdlib-only, so it is safe to import with the rest of Arcade.
+from .session_snapshot import ArcadeSnapshotHook as ArcadeSnapshotHook
+from .session_snapshot import CaptureResult as CaptureResult
+from .session_snapshot import CaptureStatus as CaptureStatus
+from .session_snapshot import ConsistencyMarker as ConsistencyMarker
+from .session_snapshot import RecoveryResult as RecoveryResult
+from .session_snapshot import RecoveryStatus as RecoveryStatus
+from .session_snapshot import SessionSnapshotManager as SessionSnapshotManager
+from .session_snapshot import SnapshotCaptureError as SnapshotCaptureError
+from .session_snapshot import SnapshotConsistencyError as SnapshotConsistencyError
+from .session_snapshot import SnapshotCorruptError as SnapshotCorruptError
+from .session_snapshot import SnapshotFormatError as SnapshotFormatError
+from .session_snapshot import SnapshotManager as SnapshotManager
+from .session_snapshot import SnapshotRecord as SnapshotRecord
+from .session_snapshot import SnapshotRecoveryError as SnapshotRecoveryError
+from .session_snapshot import SnapshotError as SnapshotError
+from .session_snapshot import SnapshotStore as SnapshotStore
+from .session_snapshot import SnapshotTable as SnapshotTable
+from .session_snapshot import attach_arcade_window as attach_arcade_window
+from .session_snapshot import capture_snapshot as capture_snapshot
+from .session_snapshot import create_snapshot_manager as create_snapshot_manager
+from .session_snapshot import default_arcade_key_events as default_arcade_key_events
+from .session_snapshot import recover_session as recover_session
 
 _LAZY_IMPORTS: dict[str, str] = {}
 # We don't have joysticks game controllers in headless mode
