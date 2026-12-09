@@ -454,6 +454,13 @@ class SectionManager:
     def __init__(self, view: View):
         self.view = view  # the view this section manager belongs to
 
+        # whether the manager's handlers are currently pushed onto the window
+        self._enabled = False
+
+        # the view this manager's handlers are scoped to. The window uses
+        # this to disable the manager automatically when the view is hidden.
+        self._owning_view: View | None = view
+
         # store sections in update/event order and in draw order
         # a list of the current sections for this in update/event order
         self._sections: list[Section] = []
@@ -518,6 +525,14 @@ class SectionManager:
         Disable all sections
         Disabling a section will trigger section.on_hide_section
         """
+        if not self._enabled:
+            return
+        self._enabled = False
+
+        unregister = getattr(self.view.window, "_unregister_view_scoped_manager", None)
+        if unregister is not None:
+            unregister(self)
+
         self.view.window.remove_handlers(self)
 
         for section in self._sections:
@@ -529,6 +544,14 @@ class SectionManager:
 
         Enabling a section will trigger section.on_show_section
         """
+        if self._enabled:
+            return
+        self._enabled = True
+
+        register = getattr(self.view.window, "_register_view_scoped_manager", None)
+        if register is not None:
+            register(self)
+
         section_handlers = {
             event_type: getattr(self, event_type, None) for event_type in self.managed_events
         }

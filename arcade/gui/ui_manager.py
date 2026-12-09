@@ -60,7 +60,9 @@ class UIManager(EventDispatcher):
 
     If used within a view :py:meth:`UIManager.enable()` should be called from
     :py:meth:`~arcade.View.on_show_view` and :py:meth:`UIManager.disable()` should be
-    called from :py:meth:`~arcade.View.on_hide_view`
+    called from :py:meth:`~arcade.View.on_hide_view`. If ``disable()`` is not
+    called, the window disables the manager automatically when the view is
+    hidden, so leftover managers never pile up on the window's event handlers.
 
     Supports `size_hint` to grow/shrink direct children dependent on window size.
     Supports `size_hint_min` to ensure size of direct children (e.g. UIBoxLayout).
@@ -102,6 +104,13 @@ class UIManager(EventDispatcher):
     """Experimental feature to pixelate the UI, all textures will be rendered pixelated,
     which will mostly influence scaled background images.
     This property has to be set right after the UIManager is created."""
+    _owning_view: arcade.View | None = None
+    """The view that was current when the manager was enabled, if any.
+
+    The window uses this to automatically :py:meth:`disable` the manager
+    when the owning view is hidden, so enabled managers never pile up on
+    the window's event handler stack when views are switched.
+    """
     _active_widget: UIWidget | None = None
     """The currently active widget. Any widget, which consumes mouse press or release events
     should set itself as active widget.
@@ -294,9 +303,18 @@ class UIManager(EventDispatcher):
         so it has to be called by the devs themselves.
 
         Within a view, this method should be called from :py:meth:`arcade.View.on_show_view()`.
+
+        The manager is automatically disabled again when the view that is
+        current at this point is hidden, so forgetting to call
+        :py:meth:`disable` from :py:meth:`arcade.View.on_hide_view()` does
+        not leak event handlers across view switches.
         """
         if not self._enabled:
             self._enabled = True
+            self._owning_view = getattr(self.window, "current_view", None)
+            register = getattr(self.window, "_register_view_scoped_manager", None)
+            if register is not None:
+                register(self)
 
             if isinstance(self.window, ControllerWindow):
                 controller_handlers = {
@@ -335,6 +353,10 @@ class UIManager(EventDispatcher):
         """
         if self._enabled:
             self._enabled = False
+            self._owning_view = None
+            unregister = getattr(self.window, "_unregister_view_scoped_manager", None)
+            if unregister is not None:
+                unregister(self)
 
             if isinstance(self.window, ControllerWindow):
                 controller_handlers = {

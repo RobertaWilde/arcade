@@ -130,6 +130,24 @@ the game continues where it left off:
 
 To start a level over instead, show a new view: ``GameView()``.
 
+Cleaning Up When a View Is Hidden
+---------------------------------
+
+Some objects register their own event handlers on the window while a
+view is showing, such as an enabled :py:class:`~arcade.gui.UIManager`
+or :py:class:`~arcade.SectionManager`. The recommended pattern is to
+enable them in :py:meth:`~arcade.View.on_show_view` and disable them in
+:py:meth:`~arcade.View.on_hide_view`.
+
+If a view forgets to disable them, the window does it automatically
+when the view is hidden. Leftover managers would otherwise keep
+receiving events and accumulate on the window every time views are
+switched, making the game slower the more often the player goes back
+and forth between screens. With the automatic cleanup, switching views
+any number of times leaves no residual objects behind: the window's
+event handlers, the enabled managers and the memory usage all return
+to what they were on the first entry.
+
 How Events Reach a View
 -----------------------
 

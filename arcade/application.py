@@ -8,8 +8,9 @@ from __future__ import annotations
 import logging
 import os
 import time
+import weakref
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pyglet
 
@@ -329,6 +330,16 @@ class Window(pyglet.window.Window):
         self._background_color: Color = BLACK
 
         self._current_view: View | None = None
+
+        # Managers bound to the life cycle of a view, such as
+        # :py:class:`~arcade.gui.UIManager` and
+        # :py:class:`~arcade.SectionManager` instances. They register
+        # themselves here when enabled so the window can disable any
+        # leftovers when their owning view is hidden. This keeps the
+        # window's event handler stack from growing every time views
+        # are switched, which would otherwise slow down event
+        # dispatch a little more after each switch.
+        self._view_scoped_managers: weakref.WeakSet[Any] = weakref.WeakSet()
 
         # See if we should center the window
         if center_window:
@@ -1192,6 +1203,13 @@ class Window(pyglet.window.Window):
         the new view gets the window's events, and the next frame is
         drawn by it.
 
+        Managers bound to the hidden view, such as
+        :py:class:`~arcade.gui.UIManager` and
+        :py:class:`~arcade.SectionManager` instances, are disabled
+        automatically if the view did not disable them itself. This
+        keeps the window's event handlers and the view's interface
+        elements from piling up when views are switched repeatedly.
+
         See :ref:`windows_and_views` to learn more.
 
         Calling this function is the same as setting the
@@ -1224,6 +1242,7 @@ class Window(pyglet.window.Window):
         if self._current_view is not None:
             self._current_view.on_hide_view()
             self.remove_handlers(self._current_view)
+            self._disable_view_scoped_managers(self._current_view)
 
         # push new view's handlers
         self._current_view = new_view
@@ -1257,7 +1276,38 @@ class Window(pyglet.window.Window):
 
         self._current_view.on_hide_view()
         self.remove_handlers(self._current_view)
+        self._disable_view_scoped_managers(self._current_view)
         self._current_view = None
+
+    def _register_view_scoped_manager(self, manager: Any) -> None:
+        """
+        Track a manager so it can be disabled when its view is hidden.
+
+        This is called by managers such as
+        :py:class:`~arcade.gui.UIManager` and
+        :py:class:`~arcade.SectionManager` when they are enabled. The
+        manager is expected to provide an ``_owning_view`` attribute
+        holding the :py:class:`~arcade.View` it belongs to, or ``None``
+        if it is not tied to a view.
+        """
+        self._view_scoped_managers.add(manager)
+
+    def _unregister_view_scoped_manager(self, manager: Any) -> None:
+        """Stop tracking a manager registered with
+        :py:meth:`_register_view_scoped_manager`."""
+        self._view_scoped_managers.discard(manager)
+
+    def _disable_view_scoped_managers(self, view: View) -> None:
+        """
+        Disable any still-enabled managers owned by ``view``.
+
+        Called when ``view`` stops being shown. Managers which the view
+        already disabled itself are no longer registered and are left
+        alone.
+        """
+        for manager in list(self._view_scoped_managers):
+            if getattr(manager, "_owning_view", None) is view:
+                manager.disable()
 
     def switch_to(self) -> None:
         """Switch the this window context.
