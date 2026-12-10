@@ -16,6 +16,7 @@ from warnings import warn
 
 from arcade import Sprite, SpriteList
 from arcade.gl.types import BlendFunction, OpenGlFilter
+from arcade.object_registry import ObjectRegistry
 from arcade.tilemap import TileMap
 from arcade.types import Color, RGBOrA255
 
@@ -70,9 +71,55 @@ class Scene:
     For another example of how to use this class, see :ref:`platformer_part_three`.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        max_registered_objects: int | None = None,
+        registry: ObjectRegistry[SpriteList] | None = None,
+    ) -> None:
+        """
+        Create an empty scene.
+
+        Args:
+            max_registered_objects: Hard cap for the scene's object registry.
+                Ignored when ``registry`` is provided. Defaults to
+                :data:`~arcade.object_registry.DEFAULT_MAX_OBJECTS`.
+            registry: Optional existing :class:`~arcade.object_registry.ObjectRegistry`
+                to own layer and scene-object registration. Pass one to share a
+                registry across multiple scenes or a scene manager.
+        """
         self._sprite_lists: list[SpriteList] = []
         self._name_mapping: dict[str, SpriteList] = {}
+        self._layer_handles: dict[str, int] = {}
+        if registry is not None:
+            self._object_registry = registry
+        elif max_registered_objects is None:
+            self._object_registry = ObjectRegistry()
+        else:
+            self._object_registry = ObjectRegistry(max_objects=max_registered_objects)
+
+    @property
+    def object_registry(self) -> ObjectRegistry[SpriteList]:
+        """
+        The bounded registration component backing this scene.
+
+        Every layer added through :meth:`add_sprite_list` (and its
+        before/after variants) is registered here and unregistered when the
+        layer is removed. Game code can register additional scene objects with
+        ``scene.object_registry.register(...)``; :meth:`clear` releases all
+        of them when switching levels.
+        """
+        return self._object_registry
+
+    @property
+    def registry(self) -> ObjectRegistry[SpriteList]:
+        """Alias for :attr:`object_registry`."""
+        return self._object_registry
+
+    def _unregister_layer(self, name: str) -> None:
+        handle = self._layer_handles.pop(name, None)
+        if handle is not None:
+            self._object_registry.unregister(handle)
 
     def __len__(self) -> int:
         """
@@ -210,8 +257,12 @@ class Scene:
                 f"A Spritelist with the name: '{name}', is already in the scene, "
                 "will override Spritelist"
             )
+        # Register before mutating scene state so a capacity rejection cannot
+        # leave a half-added layer.
+        handle = self._object_registry.register(sprite_list)
         self._name_mapping[name] = sprite_list
         self._sprite_lists.append(sprite_list)
+        self._layer_handles[name] = handle
         return sprite_list
 
     def add_sprite_list_before(
@@ -246,10 +297,12 @@ class Scene:
                 f"A Spritelist with the name: '{name}', "
                 "is already in the scene, will override Spritelist"
             )
-        self._name_mapping[name] = sprite_list
         before_list = self._name_mapping[before]
         index = self._sprite_lists.index(before_list)
+        handle = self._object_registry.register(sprite_list)
+        self._name_mapping[name] = sprite_list
         self._sprite_lists.insert(index, sprite_list)
+        self._layer_handles[name] = handle
         return sprite_list
 
     def move_sprite_list_before(
@@ -312,10 +365,12 @@ class Scene:
                 f"A Spritelist with the name: '{name}', "
                 f"is already in the scene, will override Spritelist"
             )
-        self._name_mapping[name] = sprite_list
         after_list = self._name_mapping[after]
         index = self._sprite_lists.index(after_list) + 1
+        handle = self._object_registry.register(sprite_list)
+        self._name_mapping[name] = sprite_list
         self._sprite_lists.insert(index, sprite_list)
+        self._layer_handles[name] = handle
         return sprite_list
 
     def move_sprite_list_after(
@@ -373,6 +428,7 @@ class Scene:
         sprite_list = self._name_mapping[name]
         self._sprite_lists.remove(sprite_list)
         del self._name_mapping[name]
+        self._unregister_layer(name)
         return sprite_list
 
     def remove_sprite_list_by_object(self, sprite_list: SpriteList) -> None:
@@ -386,9 +442,14 @@ class Scene:
             sprite_list: The sprite list to remove.
         """
         self._sprite_lists.remove(sprite_list)
+        removed_names = [
+            name for name, layer in self._name_mapping.items() if not (layer != sprite_list)
+        ]
         self._name_mapping = {
             key: val for key, val in self._name_mapping.items() if val != sprite_list
         }
+        for name in removed_names:
+            self._unregister_layer(name)
 
     def update(
         self,
@@ -543,3 +604,18 @@ class Scene:
     def __contains__(self, item: str | SpriteList) -> bool:
         """True when `item` is in `_sprite_lists` or is a value in `_name_mapping`"""
         return item in self._sprite_lists or item in self._name_mapping
+
+    def clear(self) -> None:
+        """
+        Remove every layer from the scene and reset the object registry.
+
+        This is the direct scene-management hook for leaving a level: all
+        layers are removed through the normal removal path (so their registry
+        handles are released), and any objects registered directly with
+        :attr:`object_registry` are cleared as well. After ``clear`` the
+        registry count is zero and handles from the previous scene are
+        rejected as stale.
+        """
+        for name in list(self._name_mapping):
+            self.remove_sprite_list_by_name(name)
+        self._object_registry.clear()

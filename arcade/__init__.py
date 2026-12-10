@@ -199,6 +199,12 @@ from .sprite_list import get_sprites_in_rect
 
 from .sprite_list import SpatialHash
 
+from .object_registry import ObjectRegistry
+from .object_registry import ObjectRegistryError
+from .object_registry import InvalidHandleError
+from .object_registry import RegistryCapacityError
+from .object_registry import SceneObjectRegistry
+
 from .scene import Scene
 from .scene import SceneKeyError
 
@@ -301,6 +307,11 @@ __all__ = [
     "SectionManager",
     "Scene",
     "SceneKeyError",
+    "ObjectRegistry",
+    "SceneObjectRegistry",
+    "ObjectRegistryError",
+    "InvalidHandleError",
+    "RegistryCapacityError",
     "Sound",
     "BasicSprite",
     "Sprite",
